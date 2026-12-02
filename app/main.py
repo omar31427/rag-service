@@ -1,14 +1,21 @@
-from fastapi import FastAPI, File, UploadFile, Form, HTTPException
+from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Header, Depends, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from app.answer import generate_answer 
 from app.retrieval import search, embed_single
 from app.db import connect
 from typing import Annotated
-from app.config import ALLOWED_EXTENSIONS, EMBEDDING_PRICE_PER_M
+from app.config import ALLOWED_EXTENSIONS, EMBEDDING_PRICE_PER_M, SERVICE_API_KEY
 from app.ingest import ingest_file, needs_processing, validate_file_types, hash_file
-
+from fastapi.security import APIKeyHeader
+import secrets
+import openai
+import logging
+import psycopg
+import pypdf
 app = FastAPI()
-
+api_key_header = APIKeyHeader(name="X-Api-Key", auto_error=False)
+logger = logging.getLogger(__name__)
 
 class Source(BaseModel):
     number: int
@@ -30,7 +37,20 @@ class IngestResponse(BaseModel):
     cost: float
 
 
-@app.post("/ask")
+def verify_api_key(api_key: Annotated[str | None, Depends(api_key_header)]):
+    if api_key is None or not secrets.compare_digest(api_key, SERVICE_API_KEY):
+        raise HTTPException(status_code=401, detail="Invalid or missing api key")
+
+@app.exception_handler(psycopg.OperationalError)
+def database_unavailable(request: Request, exc: psycopg.OperationalError):
+    logger.error("Database error: %s", exc)
+    return JSONResponse(status_code=503, content={"detail": "Database unavailable, try again later"})
+
+@app.exception_handler(openai.APIError)
+def ai_api_error(request: Request, exc: openai.APIError):
+    logger.error("API error: %s", exc)
+    return JSONResponse(status_code=503, content={"detail": "AI api unavailable, try again later"})
+@app.post("/ask", dependencies=[Depends(verify_api_key)])
 def ask(request: AskRequest)-> AskResponse:
     with connect() as conn:
         rows = search(conn, embed_single(request.question), request.course_id)
@@ -40,11 +60,11 @@ def ask(request: AskRequest)-> AskResponse:
         "answer":"i dont know",
         "sources": []
         }
-    return generate_answer(request.question, request.course_id, rows)
-    return 
+    generated_answer = generate_answer(request.question, request.course_id, rows)
+    return generated_answer
 
 
-@app.post("/ingest")
+@app.post("/ingest", dependencies=[Depends(verify_api_key)])
 def ingest(
     course_id: Annotated[int, Form()],
     files: Annotated[list[UploadFile], File()]
@@ -57,16 +77,27 @@ def ingest(
                 )
 
     result = []
-    for file in files:
-        file_hash = hash_file(file)
-        with connect() as conn:
-            if not needs_processing(file, course_id, conn, file_hash):
-                continue
-            total_tokens, num_chunks_updated = ingest_file(file, course_id, conn, file_hash)
-        result.append({
-            "file_updated": file.filename,
-            "chunks_updated": num_chunks_updated,
-            "total_tokens": total_tokens,
-            "cost": total_tokens * EMBEDDING_PRICE_PER_M / 1_000_000,
-        })
+    try:
+
+        for file in files:
+            file_hash = hash_file(file)
+            with connect() as conn:
+                if not needs_processing(file, course_id, conn, file_hash):
+                    continue 
+                try:
+                    total_tokens, num_chunks_updated = ingest_file(file, course_id, conn, file_hash)
+                except UnicodeDecodeError:
+                    raise HTTPException(status_code=400, detail=f"{file.filename}: text files must be UTF-8")
+            result.append({
+                "file_updated": file.filename,
+                "chunks_updated": num_chunks_updated,
+                "total_tokens": total_tokens,
+                "cost": total_tokens * EMBEDDING_PRICE_PER_M / 1_000_000,
+            })
+    except pypdf.errors.PdfReadError:
+        raise HTTPException(status_code=400, detail="there was a problem reading the files")
     return result
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
