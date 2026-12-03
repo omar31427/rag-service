@@ -13,6 +13,9 @@ import openai
 import logging
 import psycopg
 import pypdf
+
+
+
 app = FastAPI()
 api_key_header = APIKeyHeader(name="X-Api-Key", auto_error=False)
 logger = logging.getLogger(__name__)
