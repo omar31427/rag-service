@@ -1,6 +1,8 @@
 from pypdf import PdfReader
 from pathlib import Path
-
+import re
+    
+HEADER_FOOTER = re.compile(r"\d+ \d+ • .+|\d+\.\d+ • .+ \d+")
 
 def chunk_text(text, size=900, overlap=150):
     if overlap >= size:
@@ -43,8 +45,7 @@ def extract_pages(upload):
 
     if ext == ".pdf":
         reader = PdfReader(upload.file)
-        return [" ".join(page.extract_text().split()) for page in reader.pages]
-
+        return [page.extract_text() for page in reader.pages]
     if ext == ".txt":
         text = upload.file.read().decode("utf-8")
         return [text]          # the whole file counts as one page
@@ -57,12 +58,21 @@ def get_chunks_in_dicts(file):
 
     chunks_in_dicts = []
     for index,page in enumerate(pages):
-
-        chunks = chunk_text(page, size=900, overlap=150)
+        if not cleaned_page.strip():
+            continue
+        cleaned_page = " ".join(cleaned_page.split())
+        chunks = chunk_text(cleaned_page, size=900, overlap=150)
 
         chunks_in_dicts.extend(make_chunk_dicts(file.filename,index,chunks))
 
     return chunks_in_dicts
 
+def clean_page(text,index) -> str:
+    if index != 0 and "Chapter Outline" in text:
+        return ""
 
-
+    text_lines = [" ".join(line.split()) for line in text.splitlines()]   
+    text_lines = [line for line in text_lines if 'Access for free at openstax.org' != line]
+    text_lines = [line for line in text_lines if not HEADER_FOOTER.fullmatch(line)]
+    text_lines = [line for line in text_lines if "openstax.org/" not in line]
+    return "\n".join(text_lines)

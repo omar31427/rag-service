@@ -5,7 +5,7 @@ from app.answer import generate_answer
 from app.retrieval import search, embed_single
 from app.db import connect
 from typing import Annotated
-from app.config import ALLOWED_EXTENSIONS, EMBEDDING_PRICE_PER_M, SERVICE_API_KEY
+from app.config import ALLOWED_EXTENSIONS, EMBEDDING_PRICE_PER_M, SERVICE_API_KEY, MIN_SCORE
 from app.ingest import ingest_file, needs_processing, validate_file_types, hash_file
 from fastapi.security import APIKeyHeader
 import secrets
@@ -58,7 +58,7 @@ def ask(request: AskRequest)-> AskResponse:
     with connect() as conn:
         rows = search(conn, embed_single(request.question), request.course_id)
 
-    if not rows or rows[0][3] < 0.2:
+    if not rows or rows[0][3] < MIN_SCORE:
         return {
         "answer":"i dont know",
         "sources": []

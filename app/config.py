@@ -15,3 +15,4 @@ EMBEDDING_PRICE_PER_M = 0.02
 SERVICE_API_KEY = os.getenv("SERVICE_API_KEY")
 if not SERVICE_API_KEY:
     raise RuntimeError("SERVICE_API_KEY is not set in .env")
+MIN_SCORE = 0.2
