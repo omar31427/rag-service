@@ -1,7 +1,7 @@
 from pathlib import Path
 import json
 
-from app.retrieval import search, embed_single
+from app.retrieval import multi_language_search
 from app.db import connect
 from app.config import MIN_SCORE
 
@@ -24,8 +24,9 @@ refusals_ok = 0
 refusal_total = 0
 
 with connect() as conn:
+    total_cost = 0
     for d in data:
-        rows = search(conn, embed_single(d['question']), d['course_id'])
+        rows, cost = multi_language_search(conn, d['question'], d['course_id'])
         top = rows[0]
         expected = d['expected']
 
@@ -51,7 +52,8 @@ with connect() as conn:
         hits += hit_1
         recall_sum += recall
         mark = '\u2713' if hit_1 else '\u2717'
+        total_cost += cost
         print(f"{mark} {d['id']:<5} recall {found}/{len(expected)}  top: {top[0]} p{top[1]} ({top[3]:.2f})")
 
-print()
+print(f"total cost: {total_cost}")
 print(f"hit@1: {hits}/{answerable}   recall@k: {recall_sum / answerable:.2f}   refusals: {refusals_ok}/{refusal_total}")

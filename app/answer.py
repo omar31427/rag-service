@@ -1,6 +1,8 @@
 from app.retrieval import embed, client
 from app.config import TOP_K, CHAT_MODEL
-COURSE_ID = 2
+import re
+
+CITATION = re.compile(r"\[(\d+)\]")
 
 SYSTEM_PROMPT = """
                     You are a teaching assistant for a university course.
@@ -22,7 +24,7 @@ def build_context(rows):
     return "\n\n".join(parts)
 
 
-def generate_answer(question,course_id,rows):    
+def generate_answer(question,course_id,rows, translation_cost):    
     context = build_context(rows)
 
     response = client.chat.completions.create(
@@ -47,12 +49,18 @@ def generate_answer(question,course_id,rows):
     input_tokens = usage.prompt_tokens
     output_tokens = usage.completion_tokens
     cost = usage.prompt_tokens * 0.10 / 1_000_000 + usage.completion_tokens * 0.50 / 1_000_000
+    
+    cited = {int(n) for n in CITATION.findall(answer)}
+    print(f"sources: {sources}")
+    sources = [s for s in sources if s["number"] in cited]
+
     return_value ={
         "answer": answer,
         "sources": sources,
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
-        "cost": cost
+        "cost": cost,
+        "translation_cost": translation_cost
     }
     return return_value
 

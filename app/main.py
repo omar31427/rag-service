@@ -2,7 +2,7 @@ from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Header, Depe
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from app.answer import generate_answer 
-from app.retrieval import search, embed_single
+from app.retrieval import multi_language_search
 from app.db import connect
 from typing import Annotated
 from app.config import ALLOWED_EXTENSIONS, EMBEDDING_PRICE_PER_M, SERVICE_API_KEY, MIN_SCORE
@@ -53,17 +53,19 @@ def database_unavailable(request: Request, exc: psycopg.OperationalError):
 def ai_api_error(request: Request, exc: openai.APIError):
     logger.error("API error: %s", exc)
     return JSONResponse(status_code=503, content={"detail": "AI api unavailable, try again later"})
+
+
 @app.post("/ask", dependencies=[Depends(verify_api_key)])
 def ask(request: AskRequest)-> AskResponse:
     with connect() as conn:
-        rows = search(conn, embed_single(request.question), request.course_id)
+        rows, cost = multi_language_search(conn, request.question, request.course_id)
 
     if not rows or rows[0][3] < MIN_SCORE:
         return {
         "answer":"i dont know",
         "sources": []
         }
-    generated_answer = generate_answer(request.question, request.course_id, rows)
+    generated_answer = generate_answer(request.question, request.course_id, rows, cost)
     return generated_answer
 
 
