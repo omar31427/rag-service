@@ -3,7 +3,7 @@ import hashlib
 from app.db import update_chunks
 from app.retrieval import embed_chunks
 from pathlib import Path
-from app.config import ALLOWED_EXTENSIONS
+from app.config import ALLOWED_EXTENSIONS, PIPELINE_VERSION
 from app.db import update_chunks, update_files
 
 def ingest_file(file, course_id, conn,file_hash):
@@ -44,4 +44,8 @@ def validate_file_types(files):
 def hash_file(upload):
     data = upload.file.read()
     upload.file.seek(0)
-    return hashlib.sha256(data).hexdigest()
+    h = hashlib.sha256()
+    h.update(data)
+    h.update(PIPELINE_VERSION.encode())
+    print(f"returning hash")
+    return h.hexdigest()

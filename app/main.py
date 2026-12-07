@@ -89,6 +89,7 @@ def ingest(
             with connect() as conn:
                 if not needs_processing(file, course_id, conn, file_hash):
                     continue 
+                print(f"going to ingest")
                 try:
                     total_tokens, num_chunks_updated = ingest_file(file, course_id, conn, file_hash)
                 except UnicodeDecodeError:

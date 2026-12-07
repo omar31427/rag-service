@@ -1,4 +1,4 @@
-from app.retrieval import embed, client
+from app.retrieval import client
 from app.config import TOP_K, CHAT_MODEL
 import re
 
@@ -51,7 +51,6 @@ def generate_answer(question,course_id,rows, translation_cost):
     cost = usage.prompt_tokens * 0.10 / 1_000_000 + usage.completion_tokens * 0.50 / 1_000_000
     
     cited = {int(n) for n in CITATION.findall(answer)}
-    print(f"sources: {sources}")
     sources = [s for s in sources if s["number"] in cited]
 
     return_value ={

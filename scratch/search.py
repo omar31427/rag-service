@@ -1,6 +1,7 @@
 import json
 from dotenv import load_dotenv
 from openai import OpenAI
+from app.config import MIN_SCORE
 
 load_dotenv()
 client = OpenAI()
@@ -25,7 +26,7 @@ while True:
 
     sorted_chunks = sorted(chunks, key = lambda c: c["score"], reverse = True)
 
-    if sorted_chunks[0]["score"] < 0.2:
+    if sorted_chunks[0]["score"] < MIN_SCORE:
         print(f"i dont know")
         continue
 

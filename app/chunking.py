@@ -58,6 +58,7 @@ def get_chunks_in_dicts(file):
 
     chunks_in_dicts = []
     for index,page in enumerate(pages):
+        cleaned_page = clean_page(page, index)
         if not cleaned_page.strip():
             continue
         cleaned_page = " ".join(cleaned_page.split())
@@ -74,5 +75,5 @@ def clean_page(text,index) -> str:
     text_lines = [" ".join(line.split()) for line in text.splitlines()]   
     text_lines = [line for line in text_lines if 'Access for free at openstax.org' != line]
     text_lines = [line for line in text_lines if not HEADER_FOOTER.fullmatch(line)]
-    text_lines = [line for line in text_lines if "openstax.org/" not in line]
+    
     return "\n".join(text_lines)

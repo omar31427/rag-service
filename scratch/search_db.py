@@ -5,6 +5,7 @@ from openai import OpenAI
 import os
 import numpy as np
 from retrieval import embed, load_dotenv, search, connect
+from app.config import MIN_SCORE
 
 client = OpenAI()
 COURSE_ID = 2
@@ -18,7 +19,7 @@ with connect() as conn:
         
         rows = search(conn, embedded_question, COURSE_ID, k=3)
 
-        if not rows or rows[0][3] < 0.2:
+        if not rows or rows[0][3] < MIN_SCORE:
             print(f"i dont know")
             continue
 

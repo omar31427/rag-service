@@ -1,6 +1,7 @@
 from dotenv import load_dotenv
 load_dotenv()
 from retrieval import embed, load_dotenv, search, connect, client
+from app.config import MIN_SCORE
 
 COURSE_ID = 2
 
@@ -23,7 +24,7 @@ with connect() as conn:
         
         rows = search(conn, embedded_question, COURSE_ID, k=8)
 
-        if not rows or rows[0][3] < 0.2:
+        if not rows or rows[0][3] < MIN_SCORE:
             print(f"i dont know")
             continue
 
