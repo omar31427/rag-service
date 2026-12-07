@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from app.answer import generate_answer 
 from app.retrieval import multi_language_search
-from app.db import connect
+from app.db import connect, remove_missing_sources
 from typing import Annotated
 from app.config import ALLOWED_EXTENSIONS, EMBEDDING_PRICE_PER_M, SERVICE_API_KEY, MIN_SCORE
 from app.ingest import ingest_file, needs_processing, validate_file_types, hash_file
@@ -29,15 +29,20 @@ class AskRequest(BaseModel):
     course_id: int
     question: str = Field(max_length = 1000)
 
+class ManifestRequest(BaseModel):
+    course_id: int
+    sources: list[str]
+
 class AskResponse(BaseModel):
     answer: str
     sources: list[Source] | None
 
 class IngestResponse(BaseModel):
     file_updated: str
-    chunks_updated: int
-    total_tokens: int
-    cost: float
+    status: str
+    chunks_updated: int = 0
+    total_tokens: int = 0
+    cost: float = 0.0
 
 
 def verify_api_key(api_key: Annotated[str | None, Depends(api_key_header)]):
@@ -88,6 +93,10 @@ def ingest(
             file_hash = hash_file(file)
             with connect() as conn:
                 if not needs_processing(file, course_id, conn, file_hash):
+                    result.append({
+                        "file_updated": file.filename,
+                        "status": "unchanged"
+                        })
                     continue 
                 print(f"going to ingest")
                 try:
@@ -96,6 +105,7 @@ def ingest(
                     raise HTTPException(status_code=400, detail=f"{file.filename}: text files must be UTF-8")
             result.append({
                 "file_updated": file.filename,
+                "status": "updated",
                 "chunks_updated": num_chunks_updated,
                 "total_tokens": total_tokens,
                 "cost": total_tokens * EMBEDDING_PRICE_PER_M / 1_000_000,
@@ -103,6 +113,12 @@ def ingest(
     except pypdf.errors.PdfReadError:
         raise HTTPException(status_code=400, detail="there was a problem reading the files")
     return result
+
+@app.post("/sync-manifest", dependencies=[Depends(verify_api_key)])
+def sync_manifest(request: ManifestRequest):
+    with connect() as conn:
+        removed = remove_missing_sources(conn, request.course_id, request.sources)
+    return {"removed": removed}
 
 @app.get("/health")
 def health():

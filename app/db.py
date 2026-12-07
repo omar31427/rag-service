@@ -13,7 +13,7 @@ def update_chunks(chunks,course_id,conn,filename=""):
     
     conn.execute(
         "DELETE FROM chunks WHERE course_id = %s AND source = %s", (course_id,filename)
-        )
+    )
     for chunk in chunks:
         conn.execute(
             "INSERT INTO chunks(course_id, source, page, content, embedding) VALUES (%s, %s, %s, %s, %s)",
@@ -21,6 +21,21 @@ def update_chunks(chunks,course_id,conn,filename=""):
         )
     return len(chunks)
 
+def remove_missing_sources(conn, course_id, sources):
+    removed = set()
+    cur = conn.execute(
+        "DELETE FROM chunks WHERE course_id = %s AND NOT (source = any(%s)) RETURNING source",
+        (course_id,sources)
+    )
+
+    cur = conn.execute(
+        "DELETE FROM files WHERE course_id = %s AND NOT (source = any(%s)) RETURNING source", 
+        (course_id,sources)
+    )
+    removed.update(row[0] for row in cur.fetchall())
+
+    return sorted(removed)
+    
 def update_files(file, course_id, conn, file_hash):
     conn.execute(
         "DELETE FROM files WHERE course_id = %s AND source = %s", (course_id,file.filename)
