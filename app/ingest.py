@@ -47,5 +47,4 @@ def hash_file(upload):
     h = hashlib.sha256()
     h.update(data)
     h.update(PIPELINE_VERSION.encode())
-    print(f"returning hash")
     return h.hexdigest()

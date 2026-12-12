@@ -12,6 +12,8 @@ SYSTEM_PROMPT = """
                     Do not use outside knowledge, even if you know the answer.
                     Answer in the same language as the question.
                     Keep answers short and clear.
+                    Write plain text only. Do not use Markdown: no backticks, asterisks, bullet symbols or headings.
+                    Put each point on its own short line. Keep answers to 2-4 lines.
                     After each fact, cite its source number in brackets, like [1].
                 """
 

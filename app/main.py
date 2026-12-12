@@ -38,7 +38,7 @@ class AskResponse(BaseModel):
     sources: list[Source] | None
 
 class IngestResponse(BaseModel):
-    file_updated: str
+    file: str
     status: str
     chunks_updated: int = 0
     total_tokens: int = 0
@@ -94,17 +94,16 @@ def ingest(
             with connect() as conn:
                 if not needs_processing(file, course_id, conn, file_hash):
                     result.append({
-                        "file_updated": file.filename,
+                        "file": file.filename,
                         "status": "unchanged"
                         })
                     continue 
-                print(f"going to ingest")
                 try:
                     total_tokens, num_chunks_updated = ingest_file(file, course_id, conn, file_hash)
                 except UnicodeDecodeError:
                     raise HTTPException(status_code=400, detail=f"{file.filename}: text files must be UTF-8")
             result.append({
-                "file_updated": file.filename,
+                "file": file.filename,
                 "status": "updated",
                 "chunks_updated": num_chunks_updated,
                 "total_tokens": total_tokens,

@@ -1,10 +1,11 @@
 from pypdf import PdfReader
 from pathlib import Path
 import re
-    
+from app.config import CHUNK_SIZE, CHUNKS_OVERLAP
+
 HEADER_FOOTER = re.compile(r"\d+ \d+ • .+|\d+\.\d+ • .+ \d+")
 
-def chunk_text(text, size=900, overlap=150):
+def chunk_text(text, size=CHUNK_SIZE, overlap=CHUNKS_OVERLAP):
     if overlap >= size:
         raise ValueError("overlap must be smaller than size")
 
@@ -62,7 +63,7 @@ def get_chunks_in_dicts(file):
         if not cleaned_page.strip():
             continue
         cleaned_page = " ".join(cleaned_page.split())
-        chunks = chunk_text(cleaned_page, size=900, overlap=150)
+        chunks = chunk_text(cleaned_page, size=CHUNK_SIZE, overlap=CHUNKS_OVERLAP)
 
         chunks_in_dicts.extend(make_chunk_dicts(file.filename,index,chunks))
 
