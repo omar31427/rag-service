@@ -3,3 +3,4 @@
 data/
 chunks.jsonscratch/
 chunks.json
+__pycache__/
